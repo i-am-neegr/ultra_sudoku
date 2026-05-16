@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SUDOKU — Tactical Grid</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700&family=Barlow:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0a0e14;
+    --bg2: #111720;
+    --bg3: #182030;
+    --panel: #1a2535;
+    --border: #2a3a50;
+    --border2: #3a5070;
+    --accent: #4af0c0;
+    --accent2: #0fa080;
+    --accent3: #f0c040;
+    --red: #f05050;
+    --blue: #4090f0;
+    --text: #c8ddf0;
+    --text2: #7a9ab0;
+    --text3: #3a5060;
+    --cell: #141c28;
+    --cell-hover: #1e2f40;
+    --cell-sel: #1a3050;
+    --cell-peer: #14222e;
+    --cell-given: #10181f;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-ui: 'Barlow Condensed', sans-serif;
+    --font-body: 'Barlow', sans-serif;
+    --grid-size: min(90vw, 420px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+  }
+  textarea, input { user-select: text; -webkit-user-select: text; }
+
+  /* ── SCREENS ── */
+  .screen { display: none; flex-direction: column; align-items: center; min-height: 100vh; padding: 0 0 2rem; }
+  .screen.active { display: flex; }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    width: 100%; background: var(--bg2); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .6rem 1rem; position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: var(--font-mono); font-size: 1.1rem; letter-spacing: .15em; color: var(--accent); }
+  .logo span { color: var(--text2); font-size: .7rem; display: block; letter-spacing: .3em; }
+  .topbar-right { display: flex; gap: .5rem; align-items: center; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    font-family: var(--font-ui); font-size: .95rem; letter-spacing: .08em; font-weight: 600;
+    padding: .5rem 1.2rem; border: 1px solid var(--border2); background: var(--bg3);
+    color: var(--text); border-radius: 4px; cursor: pointer; transition: all .15s;
+    text-transform: uppercase;
+  }
+  .btn:active { transform: scale(.96); }
+  .btn.primary { border-color: var(--accent); color: var(--accent); background: rgba(74,240,192,.07); }
+  .btn.danger { border-color: var(--red); color: var(--red); background: rgba(240,80,80,.07); }
+  .btn.gold { border-color: var(--accent3); color: var(--accent3); background: rgba(240,192,64,.07); }
+  .btn.sm { font-size: .8rem; padding: .3rem .8rem; }
+  .btn.full { width: 100%; }
+
+  /* ── HOME SCREEN ── */
+  #home { justify-content: center; gap: 1.5rem; padding: 2rem 1.5rem; }
+  .home-hero { text-align: center; }
+  .home-title {
+    font-family: var(--font-ui); font-size: 3.5rem; font-weight: 700;
+    letter-spacing: .2em; color: var(--accent); line-height: 1;
+    text-shadow: 0 0 40px rgba(74,240,192,.3);
+  }
+  .home-sub { font-family: var(--font-mono); font-size: .75rem; color: var(--text2); letter-spacing: .4em; margin-top: .3rem; }
+  .home-menu { display: flex; flex-direction: column; gap: .7rem; width: 100%; max-width: 300px; }
+  .home-sep { font-family: var(--font-mono); font-size: .65rem; color: var(--text3); letter-spacing: .3em; text-align: center; }
+
+  /* ── LOBBY ── */
+  #lobby { padding: 1rem 1.2rem; gap: 1rem; align-items: stretch; }
+  .lobby-title { font-family: var(--font-ui); font-size: 1.4rem; font-weight: 600; letter-spacing: .1em; color: var(--accent); text-transform: uppercase; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 1rem;
+  }
+  .card-title { font-family: var(--font-ui); font-size: .8rem; letter-spacing: .2em; color: var(--text2); text-transform: uppercase; margin-bottom: .7rem; }
+
+  /* difficulty */
+  .diff-row { display: flex; gap: .5rem; }
+  .diff-btn {
+    flex: 1; padding: .5rem; font-family: var(--font-ui); font-size: .85rem;
+    font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+    border: 1px solid var(--border); background: var(--bg3); color: var(--text2);
+    border-radius: 4px; cursor: pointer; transition: all .15s; text-align: center;
+  }
+  .diff-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(74,240,192,.08); }
+
+  /* players list */
+  .player-list { display: flex; flex-direction: column; gap: .5rem; }
+  .player-item {
+    display: flex; align-items: center; gap: .6rem;
+    padding: .4rem .6rem; background: var(--bg3); border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  .player-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .player-dot.offline { background: var(--text3); }
+  .player-name { font-family: var(--font-mono); font-size: .85rem; }
+  .player-host-badge { font-family: var(--font-ui); font-size: .65rem; letter-spacing: .1em; color: var(--accent3); background: rgba(240,192,64,.1); border: 1px solid rgba(240,192,64,.3); padding: 1px 6px; border-radius: 3px; margin-left: auto; }
+
+  /* invite */
+  .invite-box { display: flex; gap: .5rem; align-items: stretch; }
+  .invite-code {
+    flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: .4rem .7rem; font-family: var(--font-mono); font-size: .8rem; color: var(--accent);
+    word-break: break-all; min-height: 2.2rem;
+  }
+
+  /* ── CONNECTION SETUP (P2P) ── */
+  #connect-screen { padding: 1rem 1.2rem; gap: 1rem; align-items: stretch; }
+  textarea.sdp {
+    width: 100%; min-height: 90px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 4px; padding: .6rem; font-family: var(--font-mono); font-size: .65rem;
+    color: var(--accent); resize: vertical; word-break: break-all; line-height: 1.5;
+    user-select: text; -webkit-user-select: text;
+    outline: none;
+  }
+  textarea.sdp:focus { border-color: var(--border2); }
+  textarea.sdp[readonly] { cursor: pointer; color: var(--accent); }
+
+  /* ── GAME SCREEN ── */
+  #game {
+    padding: 0; align-items: center; gap: 0;
+  }
+
+  .game-header {
+    width: 100%; background: var(--bg2); border-bottom: 1px solid var(--border);
+    padding: .4rem .8rem; display: flex; align-items: center; justify-content: space-between;
+  }
+  .timer { font-family: var(--font-mono); font-size: 1.1rem; color: var(--accent3); letter-spacing: .1em; }
+  .game-players { display: flex; gap: .4rem; align-items: center; }
+  .gp-dot {
+    width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-family: var(--font-mono); font-size: .75rem; font-weight: 700;
+    border: 2px solid;
+  }
+  .mistakes-counter { font-family: var(--font-mono); font-size: .85rem; color: var(--red); }
+
+  /* ── COORDINATE WRAPPER ── */
+  .grid-wrap {
+    position: relative;
+    margin: .5rem 0;
+  }
+
+  .coord-labels-top {
+    display: flex; margin-left: 22px;
+  }
+  .coord-labels-left {
+    display: flex; flex-direction: column; position: absolute; left: 0; top: 22px;
+  }
+  .coord-cell {
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: .65rem; color: var(--text3);
+    letter-spacing: 0;
+  }
+
+  /* ── SUDOKU GRID ── */
+  .sudoku-container {
+    position: relative;
+    width: var(--grid-size);
+    height: var(--grid-size);
+    background: var(--bg2);
+    border: 2px solid var(--border2);
+  }
+
+  .sudoku-grid {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    grid-template-rows: repeat(9, 1fr);
+    width: 100%; height: 100%;
+  }
+
+  .s-cell {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--cell);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: calc(var(--grid-size) / 13);
+    color: var(--text);
+    cursor: pointer;
+    transition: background .1s;
+    overflow: hidden;
+  }
+  .s-cell:nth-child(3n) { border-right: 2px solid var(--border2); }
+  .s-cell:nth-child(9n) { border-right: none; }
+  .s-cell:nth-child(n+19):nth-child(-n+27),
+  .s-cell:nth-child(n+46):nth-child(-n+54),
+  .s-cell:nth-child(n+73):nth-child(-n+81) { border-bottom: 2px solid var(--border2); }
+  .s-cell:nth-last-child(-n+9) { border-bottom: none; }
+
+  .s-cell.given { background: var(--cell-given); color: var(--text2); }
+  .s-cell.selected { background: var(--cell-sel) !important; outline: 2px solid var(--accent); outline-offset: -2px; z-index: 5; }
+  .s-cell.peer { background: var(--cell-peer); }
+  .s-cell.same-num { background: rgba(74,240,192,.08); }
+  .s-cell.error { color: var(--red) !important; }
+  .s-cell.correct-flash { animation: flash-correct .4s ease; }
+  @keyframes flash-correct { 0%,100%{background:var(--cell)} 50%{background:rgba(74,240,192,.2)} }
+
+  /* remote cursors */
+  .remote-cursor {
+    position: absolute; pointer-events: none; z-index: 10;
+    border: 2px solid; border-radius: 2px;
+    transition: all .2s ease;
+  }
+
+  /* notes */
+  .cell-notes {
+    display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(3,1fr);
+    width: 100%; height: 100%; padding: 1px;
+  }
+  .cell-note {
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: calc(var(--grid-size)/36);
+    color: var(--text3); line-height: 1;
+  }
+  .cell-note.active { color: var(--blue); }
+
+  /* emoji pop */
+  .emoji-pop {
+    position: absolute; font-size: 1.6rem; pointer-events: none; z-index: 50;
+    animation: emoji-fly 2s ease forwards;
+  }
+  @keyframes emoji-fly {
+    0% { transform: translateY(0) scale(1); opacity: 1; }
+    100% { transform: translateY(-80px) scale(1.4); opacity: 0; }
+  }
+
+  /* ── NUMPAD ── */
+  .numpad {
+    width: var(--grid-size);
+    display: grid; grid-template-columns: repeat(9,1fr); gap: 4px;
+    padding: .4rem 0;
+  }
+  .num-btn {
+    aspect-ratio: 1; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 4px; font-family: var(--font-mono); font-size: 1.1rem;
+    color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all .1s;
+  }
+  .num-btn:active { background: var(--cell-sel); border-color: var(--accent); transform: scale(.92); }
+  .num-btn.erase { color: var(--red); font-size: .8rem; }
+  .num-btn.note-mode { color: var(--blue); border-color: var(--blue); }
+
+  /* ── ACTION BAR ── */
+  .action-bar {
+    width: var(--grid-size);
+    display: flex; gap: .5rem; padding: .3rem 0;
+  }
+  .action-btn {
+    flex: 1; padding: .45rem; font-family: var(--font-ui); font-size: .75rem;
+    font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text2);
+    border-radius: 4px; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; gap: .3rem; transition: all .15s;
+  }
+  .action-btn:active { border-color: var(--accent); color: var(--accent); }
+  .action-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+
+  /* ── EMOJI PICKER ── */
+  .emoji-panel {
+    width: var(--grid-size);
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    display: none; flex-wrap: wrap; gap: .4rem; padding: .6rem;
+  }
+  .emoji-panel.open { display: flex; }
+  .eq-btn {
+    font-size: 1.4rem; background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 4px; padding: .2rem .5rem; cursor: pointer; transition: all .1s;
+  }
+  .eq-btn:active { transform: scale(.85); }
+
+  /* ── CHAT ── */
+  .chat-toggle {
+    width: var(--grid-size);
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px 6px 0 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .4rem .8rem; cursor: pointer;
+  }
+  .chat-toggle-title { font-family: var(--font-ui); font-size: .8rem; letter-spacing: .1em; color: var(--text2); text-transform: uppercase; display: flex; align-items: center; gap: .5rem; }
+  .chat-unread { background: var(--red); color: #fff; border-radius: 50%; width: 16px; height: 16px; font-size: .65rem; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); }
+  .chat-body {
+    width: var(--grid-size);
+    background: var(--bg2); border: 1px solid var(--border); border-top: none;
+    border-radius: 0 0 6px 6px; display: none; flex-direction: column;
+  }
+  .chat-body.open { display: flex; }
+  .chat-msgs {
+    max-height: 140px; overflow-y: auto; padding: .6rem;
+    display: flex; flex-direction: column; gap: .3rem;
+  }
+  .chat-msg { font-size: .82rem; line-height: 1.4; }
+  .chat-msg .cm-name { font-family: var(--font-mono); font-size: .75rem; margin-right: .3rem; }
+  .chat-msg .cm-text { color: var(--text); }
+  .chat-msg.system { color: var(--text3); font-family: var(--font-mono); font-size: .72rem; }
+  .chat-input-row { display: flex; border-top: 1px solid var(--border); }
+  .chat-input {
+    flex: 1; background: transparent; border: none; padding: .5rem .7rem;
+    font-family: var(--font-body); font-size: .85rem; color: var(--text); outline: none;
+  }
+  .chat-send {
+    padding: .5rem .8rem; background: transparent; border: none; border-left: 1px solid var(--border);
+    color: var(--accent); font-family: var(--font-ui); font-size: .8rem; cursor: pointer;
+    font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  }
+
+  /* ── WIN SCREEN ── */
+  #win { justify-content: center; gap: 1.5rem; padding: 2rem 1.5rem; text-align: center; }
+  .win-title {
+    font-family: var(--font-ui); font-size: 3rem; font-weight: 700; letter-spacing: .2em;
+    color: var(--accent3); text-shadow: 0 0 30px rgba(240,192,64,.4);
+  }
+  .win-sub { font-family: var(--font-mono); font-size: .8rem; color: var(--text2); letter-spacing: .2em; }
+  .win-stats { display: flex; gap: 1.5rem; justify-content: center; }
+  .win-stat { text-align: center; }
+  .win-stat-val { font-family: var(--font-mono); font-size: 1.8rem; color: var(--accent); display: block; }
+  .win-stat-lbl { font-family: var(--font-ui); font-size: .7rem; letter-spacing: .15em; color: var(--text2); text-transform: uppercase; }
+
+  /* ── MODAL ── */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.7);
+    display: none; align-items: center; justify-content: center; z-index: 200; padding: 1.5rem;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border2); border-radius: 8px;
+    padding: 1.5rem; width: 100%; max-width: 340px;
+  }
+  .modal-title { font-family: var(--font-ui); font-size: 1.2rem; font-weight: 600; letter-spacing: .1em; color: var(--accent); text-transform: uppercase; margin-bottom: 1rem; }
+  .modal-row { display: flex; gap: .7rem; margin-top: .7rem; }
+  input.text-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: .5rem .7rem; font-family: var(--font-mono); font-size: .85rem; color: var(--text); outline: none;
+  }
+  input.text-input:focus { border-color: var(--border2); }
+
+  /* misc */
+  .toast {
+    position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--border2); border-radius: 6px;
+    padding: .5rem 1.2rem; font-family: var(--font-mono); font-size: .8rem; color: var(--accent);
+    z-index: 300; opacity: 0; transition: opacity .3s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  .grid-scanline {
+    position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(74,240,192,.015) 2px, rgba(74,240,192,.015) 4px);
+    z-index: 1;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .note-toggle { font-size: .65rem; letter-spacing: .05em; }
+  .chevron { transition: transform .2s; display: inline-block; }
+  .chevron.open { transform: rotate(180deg); }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════ HOME ═══════════════════════════════════ -->
+<div class="screen active" id="home">
+  <div class="home-hero">
+    <div class="home-title">SUDOKU</div>
+    <div class="home-sub">⬡ TACTICAL GRID ⬡ MULTIPLAYER ⬡</div>
+  </div>
+  <div class="home-menu">
+    <button class="btn primary full" onclick="showNameModal('solo')">▸ Solo Mission</button>
+    <div class="home-sep">── MULTIPLAYER ──</div>
+    <button class="btn full gold" onclick="showNameModal('host')">⊕ Host Session</button>
+    <button class="btn full" onclick="showNameModal('join')">⊙ Join Session</button>
+    <button class="btn full" onclick="showNameModal('link')">⊘ Join via Link</button>
+  </div>
+  <div style="font-family:var(--font-mono);font-size:.65rem;color:var(--text3);text-align:center;margin-top:1rem;line-height:1.8;">
+    DECENTRALIZED · NO SERVERS<br>PEER-TO-PEER · LOCAL NETWORK READY
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ LOBBY ═══════════════════════════════════ -->
+<div class="screen" id="lobby">
+  <div class="topbar">
+    <div class="logo">SUDOKU <span>SESSION LOBBY</span></div>
+    <div class="topbar-right">
+      <button class="btn sm danger" onclick="goHome()">✕ Leave</button>
+    </div>
+  </div>
+  <div style="padding:1rem 1.2rem;display:flex;flex-direction:column;gap:.8rem;width:100%;max-width:480px;">
+    <div class="lobby-title" id="lobby-title">Hosting Session</div>
+
+    <div class="card">
+      <div class="card-title">Difficulty</div>
+      <div class="diff-row">
+        <div class="diff-btn active" data-diff="easy" onclick="setDiff(this)">Easy</div>
+        <div class="diff-btn" data-diff="medium" onclick="setDiff(this)">Medium</div>
+        <div class="diff-btn" data-diff="hard" onclick="setDiff(this)">Hard</div>
+        <div class="diff-btn" data-diff="expert" onclick="setDiff(this)">Expert</div>
+      </div>
+    </div>
+
+    <div class="card" id="invite-card">
+      <div class="card-title">Invite Players</div>
+      <div style="font-family:var(--font-mono);font-size:.72rem;color:var(--text2);margin-bottom:.7rem;line-height:1.6;">
+        Share your WebRTC offer code with a friend. They paste it and send back their answer.
+      </div>
+      <textarea class="sdp" id="offer-display" readonly placeholder="Generating offer…" rows="4" onclick="this.select()"></textarea>
+      <button class="btn sm primary full" onclick="copyOffer()" style="margin-top:.4rem;">⎘ Copy Offer Code</button>
+      <div style="margin-top:.9rem;">
+        <div class="card-title">Paste Friend's Answer</div>
+        <textarea class="sdp" id="answer-input" placeholder="Paste answer code from friend here…" rows="4" style="margin-top:.3rem;"></textarea>
+        <button class="btn sm primary full" onclick="acceptAnswer()" style="margin-top:.4rem;">⟳ Connect</button>
+      </div>
+    </div>
+
+    <div class="card" id="join-card" style="display:none;">
+      <div class="card-title">Paste Host's Offer Code</div>
+      <textarea class="sdp" id="offer-input" placeholder="Paste offer code from host…" rows="4"></textarea>
+      <button class="btn primary full" style="margin-top:.5rem;" onclick="processOffer()">Generate Answer</button>
+      <div id="answer-display-wrap" style="display:none;margin-top:.9rem;">
+        <div class="card-title">Your Answer — Send to Host</div>
+        <textarea class="sdp" id="answer-display" readonly rows="4" onclick="this.select()"></textarea>
+        <button class="btn sm primary full" onclick="copyAnswer()" style="margin-top:.4rem;">⎘ Copy Answer Code</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Players <span style="color:var(--text3)" id="player-count">(1)</span></div>
+      <div class="player-list" id="player-list">
+        <div class="player-item" id="self-player-item">
+          <div class="player-dot"></div>
+          <div class="player-name" id="self-name-display">You</div>
+          <div class="player-host-badge" id="host-badge" style="display:none;">HOST</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn primary full" id="start-btn" onclick="startGame()" style="margin-top:.3rem;">⬛ START GAME</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ GAME ═══════════════════════════════════ -->
+<div class="screen" id="game">
+  <div class="game-header">
+    <div class="timer" id="timer">00:00</div>
+    <div class="game-players" id="game-players"></div>
+    <div class="mistakes-counter" id="mistakes-display">✕ 0</div>
+  </div>
+
+  <div class="grid-wrap" id="grid-wrap">
+    <!-- coordinate labels rendered by JS -->
+    <div class="coord-labels-top" id="coord-top"></div>
+    <div style="display:flex;">
+      <div class="coord-labels-left" id="coord-left"></div>
+      <div class="sudoku-container" id="sudoku-container">
+        <div class="grid-scanline"></div>
+        <div class="sudoku-grid" id="sudoku-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="numpad" id="numpad"></div>
+
+  <div class="action-bar" id="action-bar">
+    <button class="action-btn" onclick="toggleNoteMode()" id="note-btn">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span id="note-label">Notes</span>
+    </button>
+    <button class="action-btn" onclick="undo()">
+      <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 00-4-4H4"/></svg>
+      Undo
+    </button>
+    <button class="action-btn" onclick="erase()">
+      <svg viewBox="0 0 24 24"><path d="M20 20H7L3 16l9.5-9.5a1 1 0 011.5 0L20 13.5a1 1 0 010 1.5L14 21"/></svg>
+      Erase
+    </button>
+    <button class="action-btn" onclick="toggleEmoji()" id="emoji-action-btn">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
+      React
+    </button>
+    <button class="action-btn" onclick="toggleChat()">
+      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      Chat
+    </button>
+  </div>
+
+  <div class="emoji-panel" id="emoji-panel">
+    <button class="eq-btn" onclick="sendEmoji('🔥')">🔥</button>
+    <button class="eq-btn" onclick="sendEmoji('⚡')">⚡</button>
+    <button class="eq-btn" onclick="sendEmoji('💡')">💡</button>
+    <button class="eq-btn" onclick="sendEmoji('👀')">👀</button>
+    <button class="eq-btn" onclick="sendEmoji('😤')">😤</button>
+    <button class="eq-btn" onclick="sendEmoji('🤯')">🤯</button>
+    <button class="eq-btn" onclick="sendEmoji('😂')">😂</button>
+    <button class="eq-btn" onclick="sendEmoji('💀')">💀</button>
+    <button class="eq-btn" onclick="sendEmoji('🏆')">🏆</button>
+    <button class="eq-btn" onclick="sendEmoji('✅')">✅</button>
+    <button class="eq-btn" onclick="sendEmoji('❌')">❌</button>
+    <button class="eq-btn" onclick="sendEmoji('🤝')">🤝</button>
+  </div>
+
+  <div class="chat-toggle" onclick="toggleChat()" id="chat-toggle-bar">
+    <div class="chat-toggle-title">
+      <svg style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      Comms
+      <div class="chat-unread" id="chat-unread" style="display:none;">0</div>
+    </div>
+    <span class="chevron" id="chat-chevron">▲</span>
+  </div>
+  <div class="chat-body" id="chat-body">
+    <div class="chat-msgs" id="chat-msgs"></div>
+    <div class="chat-input-row">
+      <input class="chat-input" id="chat-input" placeholder="Message…" maxlength="120" onkeydown="if(event.key==='Enter')sendChat()">
+      <button class="chat-send" onclick="sendChat()">Send</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ WIN ═══════════════════════════════════ -->
+<div class="screen" id="win">
+  <div class="win-title">MISSION<br>COMPLETE</div>
+  <div class="win-sub">ALL CELLS SECURED</div>
+  <div class="win-stats">
+    <div class="win-stat"><span class="win-stat-val" id="win-time">00:00</span><span class="win-stat-lbl">Time</span></div>
+    <div class="win-stat"><span class="win-stat-val" id="win-mistakes">0</span><span class="win-stat-lbl">Mistakes</span></div>
+    <div class="win-stat"><span class="win-stat-val" id="win-diff">—</span><span class="win-stat-lbl">Difficulty</span></div>
+  </div>
+  <button class="btn primary full" style="max-width:240px;" onclick="goHome()">↩ Return to Base</button>
+</div>
+
+<!-- ═══════════════════════════════════ MODALS ═══════════════════════════════════ -->
+<div class="modal-bg" id="name-modal">
+  <div class="modal">
+    <div class="modal-title">Enter Your Callsign</div>
+    <input class="text-input" id="name-input" placeholder="Callsign…" maxlength="16" onkeydown="if(event.key==='Enter')confirmName()">
+    <div class="modal-row">
+      <button class="btn full" onclick="closeModal('name-modal')">Cancel</button>
+      <button class="btn primary full" onclick="confirmName()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//   STATE
+// ═══════════════════════════════════════════════════════════
+const S = {
+  mode: null,        // 'solo'|'host'|'join'
+  name: '',
+  difficulty: 'medium',
+  puzzle: [],        // 81 numbers, 0=empty
+  solution: [],
+  values: [],        // player-filled values (81)
+  notes: [],         // 81 sets
+  given: [],         // 81 booleans
+  selected: -1,
+  noteMode: false,
+  mistakes: 0,
+  history: [],
+  timerSec: 0,
+  timerInt: null,
+  chatOpen: false,
+  emojiOpen: false,
+  unread: 0,
+  players: {},       // id -> {name, color, cursor}
+  selfId: null,
+  peers: {},         // id -> RTCPeerConnection
+  channels: {},      // id -> RTCDataChannel
+  isHost: false,
+  pendingAction: null,
+};
+
+const COLORS = ['#4af0c0','#f0c040','#f05090','#4090f0','#f07040','#a040f0','#40f060'];
+const COORD_COLS = ['A','B','C','D','E','F','G','H','I'];
+const COORD_ROWS = ['1','2','3','4','5','6','7','8','9'];
+
+// ═══════════════════════════════════════════════════════════
+//   NAVIGATION
+// ═══════════════════════════════════════════════════════════
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goHome() {
+  clearInterval(S.timerInt);
+  Object.values(S.peers).forEach(p => p.close());
+  S.peers = {}; S.channels = {};
+  show('home');
+}
+
+// ═══════════════════════════════════════════════════════════
+//   NAME MODAL
+// ═══════════════════════════════════════════════════════════
+function showNameModal(action) {
+  S.pendingAction = action;
+  document.getElementById('name-modal').classList.add('open');
+  setTimeout(() => document.getElementById('name-input').focus(), 100);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function confirmName() {
+  const n = document.getElementById('name-input').value.trim();
+  if (!n) { toast('Enter a callsign'); return; }
+  S.name = n;
+  S.selfId = 'p_' + Math.random().toString(36).slice(2,8);
+  closeModal('name-modal');
+  const action = S.pendingAction;
+  if (action === 'solo') { startSolo(); }
+  else if (action === 'host') { setupHost(); }
+  else if (action === 'join') { setupJoin(); }
+  else if (action === 'link') { setupJoin(); }
+}
+
+// ═══════════════════════════════════════════════════════════
+//   SUDOKU GENERATOR (fully client-side)
+// ═══════════════════════════════════════════════════════════
+function generateSudoku(difficulty) {
+  // Generate complete solution
+  const board = Array(81).fill(0);
+  solveSudoku(board, true);
+  const solution = [...board];
+
+  // Remove cells based on difficulty
+  const removals = {easy:36, medium:46, hard:52, expert:58}[difficulty] || 46;
+  const positions = shuffle([...Array(81).keys()]);
+  const puzzle = [...solution];
+
+  let removed = 0;
+  for (let i = 0; i < positions.length && removed < removals; i++) {
+    const pos = positions[i];
+    const backup = puzzle[pos];
+    puzzle[pos] = 0;
+    // Optionally check uniqueness (skip for perf - use simpler approach)
+    removed++;
+  }
+
+  return { puzzle, solution };
+}
+
+function solveSudoku(board, random = false) {
+  const empty = board.indexOf(0);
+  if (empty === -1) return true;
+  const nums = random ? shuffle([1,2,3,4,5,6,7,8,9]) : [1,2,3,4,5,6,7,8,9];
+  for (const n of nums) {
+    if (isValid(board, empty, n)) {
+      board[empty] = n;
+      if (solveSudoku(board, random)) return true;
+      board[empty] = 0;
+    }
+  }
+  return false;
+}
+
+function isValid(board, pos, num) {
+  const row = Math.floor(pos / 9), col = pos % 9;
+  for (let c = 0; c < 9; c++) if (board[row*9+c] === num) return false;
+  for (let r = 0; r < 9; r++) if (board[r*9+col] === num) return false;
+  const br = Math.floor(row/3)*3, bc = Math.floor(col/3)*3;
+  for (let r = br; r < br+3; r++) for (let c = bc; c < bc+3; c++) if (board[r*9+c] === num) return false;
+  return true;
+}
+
+function shuffle(arr) {
+  for (let i = arr.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]] = [arr[j],arr[i]];
+  }
+  return arr;
+}
+
+// ═══════════════════════════════════════════════════════════
+//   SOLO
+// ═══════════════════════════════════════════════════════════
+function startSolo() {
+  S.mode = 'solo';
+  S.isHost = true;
+  S.players = { [S.selfId]: { name: S.name, color: COLORS[0] } };
+  showLobby();
+}
+
+// ═══════════════════════════════════════════════════════════
+//   LOBBY
+// ═══════════════════════════════════════════════════════════
+function setDiff(el) {
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  S.difficulty = el.dataset.diff;
+}
+
+function showLobby() {
+  show('lobby');
+  updateLobbyPlayers();
+  document.getElementById('self-name-display').textContent = S.name;
+  document.getElementById('host-badge').style.display = S.isHost ? '' : 'none';
+  if (S.mode === 'solo') {
+    document.getElementById('lobby-title').textContent = 'Solo Mission';
+    document.getElementById('invite-card').style.display = 'none';
+    document.getElementById('join-card').style.display = 'none';
+  } else if (S.mode === 'host') {
+    document.getElementById('lobby-title').textContent = 'Hosting Session';
+    document.getElementById('invite-card').style.display = '';
+    document.getElementById('join-card').style.display = 'none';
+    createHostOffer();
+  } else {
+    document.getElementById('lobby-title').textContent = 'Joining Session';
+    document.getElementById('invite-card').style.display = 'none';
+    document.getElementById('join-card').style.display = '';
+  }
+}
+
+function updateLobbyPlayers() {
+  const list = document.getElementById('player-list');
+  const item = document.getElementById('self-player-item');
+  document.querySelectorAll('.player-item.remote').forEach(e => e.remove());
+  const ids = Object.keys(S.players).filter(id => id !== S.selfId);
+  ids.forEach(id => {
+    const p = S.players[id];
+    const div = document.createElement('div');
+    div.className = 'player-item remote';
+    div.innerHTML = `<div class="player-dot" style="background:${p.color}"></div><div class="player-name">${p.name}</div>`;
+    list.appendChild(div);
+  });
+  document.getElementById('player-count').textContent = `(${Object.keys(S.players).length})`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//   HOST SETUP
+// ═══════════════════════════════════════════════════════════
+async function setupHost() {
+  S.mode = 'host'; S.isHost = true;
+  S.players = { [S.selfId]: { name: S.name, color: COLORS[0] } };
+  showLobby();
+}
+
+async function createHostOffer() {
+  document.getElementById('offer-display').value = 'Generating…';
+  const pc = new RTCPeerConnection({ iceServers: [{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}] });
+  const joinerId = 'p_' + Math.random().toString(36).slice(2,8);
+  S.peers[joinerId] = pc;
+
+  const dc = pc.createDataChannel('sudoku');
+  S.channels[joinerId] = dc;
+  setupChannel(dc, joinerId);
+
+  pc.onicecandidate = () => {};
+  await pc.setLocalDescription(await pc.createOffer());
+
+  // Wait for ICE gathering
+  await new Promise(res => {
+    if (pc.iceGatheringState === 'complete') { res(); return; }
+    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') res(); };
+    setTimeout(res, 4000);
+  });
+
+  const encoded = btoa(JSON.stringify(pc.localDescription));
+  document.getElementById('offer-display').value = encoded;
+}
+
+async function acceptAnswer() {
+  const raw = document.getElementById('answer-input').value.trim();
+  if (!raw) { toast('Paste the answer code'); return; }
+  try {
+    const desc = JSON.parse(atob(raw));
+    const joinerId = Object.keys(S.peers)[0];
+    const pc = S.peers[joinerId];
+    await pc.setRemoteDescription(desc);
+    toast('Connecting…');
+  } catch(e) { toast('Invalid answer code'); }
+}
+
+function copyText(el, label) {
+  const text = el.value || el.textContent || '';
+  if (!text || text === 'Generating offer…') { toast('Code not ready yet'); return; }
+  // Try modern clipboard API first
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => toast(`${label} copied!`))
+      .catch(() => fallbackCopy(el, label));
+  } else {
+    fallbackCopy(el, label);
+  }
+}
+
+function fallbackCopy(el, label) {
+  // Works on file://, http://, and mobile browsers
+  el.select();
+  el.setSelectionRange(0, 99999);
+  try {
+    const ok = document.execCommand('copy');
+    toast(ok ? `${label} copied!` : 'Long-press the code to copy');
+  } catch(e) {
+    toast('Long-press the code box to copy');
+  }
+}
+
+function copyOffer() {
+  copyText(document.getElementById('offer-display'), 'Offer code');
+}
+
+function copyAnswer() {
+  copyText(document.getElementById('answer-display'), 'Answer code');
+}
+
+// ═══════════════════════════════════════════════════════════
+//   JOIN SETUP
+// ═══════════════════════════════════════════════════════════
+async function setupJoin() {
+  S.mode = 'join'; S.isHost = false;
+  S.players = { [S.selfId]: { name: S.name, color: COLORS[1] } };
+  showLobby();
+}
+
+async function processOffer() {
+  const raw = document.getElementById('offer-input').value.trim();
+  if (!raw) { toast('Paste offer code'); return; }
+  try {
+    const desc = JSON.parse(atob(raw));
+    const hostId = 'host_' + Math.random().toString(36).slice(2,6);
+
+    const pc = new RTCPeerConnection({ iceServers: [{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}] });
+    S.peers[hostId] = pc;
+
+    pc.ondatachannel = e => { S.channels[hostId] = e.channel; setupChannel(e.channel, hostId); };
+
+    await pc.setRemoteDescription(desc);
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+
+    await new Promise(res => {
+      if (pc.iceGatheringState === 'complete') { res(); return; }
+      pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') res(); };
+      setTimeout(res, 4000);
+    });
+
+    const encoded = btoa(JSON.stringify(pc.localDescription));
+    document.getElementById('answer-display').value = encoded;
+    document.getElementById('answer-display-wrap').style.display = '';
+    toast('Answer generated — send to host');
+  } catch(e) { toast('Invalid offer code'); console.error(e); }
+}
+
+// ═══════════════════════════════════════════════════════════
+//   DATA CHANNEL
+// ═══════════════════════════════════════════════════════════
+function setupChannel(dc, peerId) {
+  dc.onopen = () => {
+    toast('Player connected!');
+    // Send identity
+    send(peerId, { type: 'hello', id: S.selfId, name: S.name,
+                   color: COLORS[Object.keys(S.players).length % COLORS.length] });
+    if (S.isHost) {
+      // Send full game state if game running
+      if (S.puzzle.length) {
+        send(peerId, { type: 'game-state', puzzle: S.puzzle, solution: S.solution,
+                       difficulty: S.difficulty, values: S.values });
+      }
+    }
+  };
+  dc.onmessage = e => handleMsg(JSON.parse(e.data), peerId);
+  dc.onclose = () => {
+    toast('A player disconnected');
+    delete S.peers[peerId]; delete S.channels[peerId];
+  };
+}
+
+function send(peerId, msg) {
+  const dc = S.channels[peerId];
+  if (dc && dc.readyState === 'open') dc.send(JSON.stringify(msg));
+}
+
+function broadcast(msg, exceptId) {
+  Object.entries(S.channels).forEach(([id, dc]) => {
+    if (id !== exceptId && dc.readyState === 'open') dc.send(JSON.stringify(msg));
+  });
+}
+
+function handleMsg(msg, fromId) {
+  switch(msg.type) {
+    case 'hello':
+      S.players[msg.id] = { name: msg.name, color: msg.color };
+      updateLobbyPlayers();
+      addChat(`${msg.name} joined the session`, true);
+      if (S.isHost) broadcast(msg); // relay to others
+      break;
+    case 'game-state':
+      S.puzzle = msg.puzzle; S.solution = msg.solution; S.difficulty = msg.difficulty;
+      S.values = msg.values || Array(81).fill(0);
+      initGame(false);
+      break;
+    case 'cell-update':
+      S.values[msg.idx] = msg.val;
+      renderCell(msg.idx);
+      break;
+    case 'cursor':
+      if (!S.players[msg.id]) break;
+      S.players[msg.id].cursor = msg.idx;
+      renderRemoteCursors();
+      break;
+    case 'chat':
+      addChat(msg.text, false, S.players[msg.id]?.name || 'Unknown', S.players[msg.id]?.color);
+      if (S.isHost) broadcast(msg, fromId);
+      break;
+    case 'emoji':
+      showEmojiAt(msg.idx, msg.emoji);
+      if (S.isHost) broadcast(msg, fromId);
+      break;
+    case 'start':
+      S.puzzle = msg.puzzle; S.solution = msg.solution; S.difficulty = msg.difficulty;
+      S.values = Array(81).fill(0);
+      initGame(false);
+      break;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//   START GAME
+// ═══════════════════════════════════════════════════════════
+function startGame() {
+  const { puzzle, solution } = generateSudoku(S.difficulty);
+  S.puzzle = puzzle; S.solution = solution;
+  S.values = Array(81).fill(0);
+
+  if (Object.keys(S.channels).length) {
+    broadcast({ type: 'start', puzzle, solution, difficulty: S.difficulty });
+  }
+  initGame(true);
+}
+
+function initGame(isStarter) {
+  S.given = S.puzzle.map(v => v !== 0);
+  if (isStarter) S.values = [...S.puzzle];
+  else S.values = S.values.map((v,i) => v === 0 && S.puzzle[i] !== 0 ? S.puzzle[i] : v);
+  S.notes = Array(81).fill(null).map(() => new Set());
+  S.mistakes = 0;
+  S.history = [];
+  S.selected = -1;
+  S.noteMode = false;
+  clearInterval(S.timerInt);
+  S.timerSec = 0;
+  S.timerInt = setInterval(tickTimer, 1000);
+
+  buildGrid();
+  buildNumpad();
+  buildCoords();
+  renderAll();
+  updateGamePlayers();
+  show('game');
+}
+
+// ═══════════════════════════════════════════════════════════
+//   GRID BUILD
+// ═══════════════════════════════════════════════════════════
+function buildGrid() {
+  const g = document.getElementById('sudoku-grid');
+  g.innerHTML = '';
+  for (let i = 0; i < 81; i++) {
+    const cell = document.createElement('div');
+    cell.className = 's-cell';
+    cell.id = `c${i}`;
+    cell.onclick = () => selectCell(i);
+    g.appendChild(cell);
+  }
+}
+
+function buildNumpad() {
+  const np = document.getElementById('numpad');
+  np.innerHTML = '';
+  for (let n = 1; n <= 9; n++) {
+    const b = document.createElement('div');
+    b.className = 'num-btn'; b.textContent = n;
+    b.onclick = () => inputNum(n);
+    np.appendChild(b);
+  }
+}
+
+function buildCoords() {
+  const cellSz = document.getElementById('sudoku-container').offsetWidth / 9;
+  const sz = cellSz + 'px';
+
+  const top = document.getElementById('coord-top');
+  top.innerHTML = '';
+  COORD_COLS.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'coord-cell';
+    d.style.width = sz; d.style.height = '22px';
+    d.textContent = c;
+    top.appendChild(d);
+  });
+
+  const left = document.getElementById('coord-left');
+  left.innerHTML = '';
+  COORD_ROWS.forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'coord-cell';
+    d.style.width = '22px'; d.style.height = sz;
+    d.textContent = r;
+    left.appendChild(d);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//   RENDER
+// ═══════════════════════════════════════════════════════════
+function renderAll() {
+  for (let i = 0; i < 81; i++) renderCell(i);
+  updateMistakes();
+}
+
+function renderCell(i) {
+  const el = document.getElementById(`c${i}`);
+  if (!el) return;
+  const val = S.values[i];
+  const given = S.given[i];
+  const notes = S.notes[i];
+  const sel = S.selected;
+  const selRow = sel >= 0 ? Math.floor(sel/9) : -1;
+  const selCol = sel >= 0 ? sel%9 : -1;
+  const selBox = sel >= 0 ? (Math.floor(selRow/3)*3 + Math.floor(selCol/3)) : -1;
+  const row = Math.floor(i/9), col = i%9;
+  const box = Math.floor(row/3)*3 + Math.floor(col/3);
+  const isPeer = sel >= 0 && i !== sel && (row===selRow || col===selCol || box===selBox);
+  const isSameNum = sel >= 0 && val && val === S.values[sel];
+
+  el.className = 's-cell' +
+    (given ? ' given' : '') +
+    (i===sel ? ' selected' : isPeer ? ' peer' : isSameNum ? ' same-num' : '') +
+    (val && !given && val !== S.solution[i] ? ' error' : '');
+
+  if (val) {
+    el.innerHTML = val;
+  } else if (notes.size) {
+    el.innerHTML = `<div class="cell-notes">${[1,2,3,4,5,6,7,8,9].map(n=>`<div class="cell-note${notes.has(n)?' active':''}">${notes.has(n)?n:''}</div>`).join('')}</div>`;
+  } else {
+    el.innerHTML = '';
+  }
+}
+
+function renderAllCells() { for (let i=0;i<81;i++) renderCell(i); }
+
+function renderRemoteCursors() {
+  document.querySelectorAll('.remote-cursor').forEach(e => e.remove());
+  const container = document.getElementById('sudoku-container');
+  const size = container.offsetWidth;
+  const cellSz = size / 9;
+  Object.entries(S.players).forEach(([id, p]) => {
+    if (id === S.selfId || p.cursor == null) return;
+    const row = Math.floor(p.cursor/9), col = p.cursor%9;
+    const div = document.createElement('div');
+    div.className = 'remote-cursor';
+    div.style.cssText = `left:${col*cellSz}px;top:${row*cellSz}px;width:${cellSz}px;height:${cellSz}px;border-color:${p.color};`;
+    container.appendChild(div);
+  });
+}
+
+function updateGamePlayers() {
+  const gp = document.getElementById('game-players');
+  gp.innerHTML = Object.entries(S.players).map(([id,p]) =>
+    `<div class="gp-dot" style="color:${p.color};border-color:${p.color}" title="${p.name}">${p.name[0].toUpperCase()}</div>`
+  ).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+//   GAME LOGIC
+// ═══════════════════════════════════════════════════════════
+function selectCell(i) {
+  const prev = S.selected;
+  S.selected = i;
+  if (prev >= 0) renderCell(prev);
+  renderAllCells();
+  // Broadcast cursor
+  broadcast({ type: 'cursor', id: S.selfId, idx: i });
+  renderRemoteCursors();
+}
+
+function inputNum(n) {
+  const i = S.selected;
+  if (i < 0 || S.given[i]) return;
+  S.history.push({ idx: i, val: S.values[i], notes: new Set(S.notes[i]) });
+
+  if (S.noteMode) {
+    if (S.notes[i].has(n)) S.notes[i].delete(n);
+    else S.notes[i].add(n);
+  } else {
+    S.values[i] = n;
+    S.notes[i].clear();
+    broadcast({ type: 'cell-update', idx: i, val: n });
+    if (n !== S.solution[i]) { S.mistakes++; updateMistakes(); }
+    else { document.getElementById(`c${i}`).classList.add('correct-flash'); }
+    checkWin();
+  }
+  renderCell(i);
+}
+
+function erase() {
+  const i = S.selected;
+  if (i < 0 || S.given[i]) return;
+  S.history.push({ idx: i, val: S.values[i], notes: new Set(S.notes[i]) });
+  S.values[i] = 0; S.notes[i].clear();
+  broadcast({ type: 'cell-update', idx: i, val: 0 });
+  renderCell(i);
+}
+
+function undo() {
+  if (!S.history.length) return;
+  const h = S.history.pop();
+  S.values[h.idx] = h.val; S.notes[h.idx] = h.notes;
+  renderCell(h.idx);
+}
+
+function toggleNoteMode() {
+  S.noteMode = !S.noteMode;
+  document.getElementById('note-btn').style.color = S.noteMode ? 'var(--blue)' : '';
+  document.getElementById('note-btn').style.borderColor = S.noteMode ? 'var(--blue)' : '';
+  document.getElementById('note-label').textContent = S.noteMode ? 'Notes ●' : 'Notes';
+}
+
+function updateMistakes() {
+  document.getElementById('mistakes-display').textContent = `✕ ${S.mistakes}`;
+}
+
+function checkWin() {
+  const filled = S.values.every((v,i) => v === S.solution[i]);
+  if (filled) {
+    clearInterval(S.timerInt);
+    setTimeout(() => {
+      document.getElementById('win-time').textContent = formatTime(S.timerSec);
+      document.getElementById('win-mistakes').textContent = S.mistakes;
+      document.getElementById('win-diff').textContent = S.difficulty;
+      show('win');
+    }, 600);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//   TIMER
+// ═══════════════════════════════════════════════════════════
+function tickTimer() {
+  S.timerSec++;
+  document.getElementById('timer').textContent = formatTime(S.timerSec);
+}
+function formatTime(s) {
+  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//   EMOJI
+// ═══════════════════════════════════════════════════════════
+function toggleEmoji() {
+  S.emojiOpen = !S.emojiOpen;
+  document.getElementById('emoji-panel').classList.toggle('open', S.emojiOpen);
+}
+
+function sendEmoji(emoji) {
+  const i = S.selected >= 0 ? S.selected : 40;
+  showEmojiAt(i, emoji);
+  broadcast({ type: 'emoji', id: S.selfId, idx: i, emoji });
+  S.emojiOpen = false;
+  document.getElementById('emoji-panel').classList.remove('open');
+}
+
+function showEmojiAt(idx, emoji) {
+  const container = document.getElementById('sudoku-container');
+  const size = container.offsetWidth;
+  const cellSz = size / 9;
+  const row = Math.floor(idx/9), col = idx%9;
+  const pop = document.createElement('div');
+  pop.className = 'emoji-pop';
+  pop.textContent = emoji;
+  pop.style.left = (col * cellSz + cellSz/2 - 14) + 'px';
+  pop.style.top = (row * cellSz) + 'px';
+  container.appendChild(pop);
+  setTimeout(() => pop.remove(), 2100);
+}
+
+// ═══════════════════════════════════════════════════════════
+//   CHAT
+// ═══════════════════════════════════════════════════════════
+function toggleChat() {
+  S.chatOpen = !S.chatOpen;
+  document.getElementById('chat-body').classList.toggle('open', S.chatOpen);
+  document.getElementById('chat-chevron').classList.toggle('open', S.chatOpen);
+  if (S.chatOpen) {
+    S.unread = 0;
+    document.getElementById('chat-unread').style.display = 'none';
+  }
+}
+
+function sendChat() {
+  const inp = document.getElementById('chat-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  const msg = { type: 'chat', id: S.selfId, text: `${S.name}: ${text}` };
+  addChat(msg.text, false, null, null, true);
+  broadcast(msg);
+}
+
+function addChat(text, system=false, name=null, color=null, self=false) {
+  const msgs = document.getElementById('chat-msgs');
+  const d = document.createElement('div');
+  d.className = 'chat-msg' + (system ? ' system' : '');
+  if (system) {
+    d.textContent = '— ' + text + ' —';
+  } else {
+    d.innerHTML = `<span class="cm-text">${escHtml(text)}</span>`;
+  }
+  msgs.appendChild(d);
+  msgs.scrollTop = msgs.scrollHeight;
+
+  if (!S.chatOpen) {
+    S.unread++;
+    const u = document.getElementById('chat-unread');
+    u.textContent = S.unread; u.style.display = 'flex';
+  }
+}
+
+function escHtml(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ═══════════════════════════════════════════════════════════
+//   KEYBOARD
+// ═══════════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (document.getElementById('game').classList.contains('active')) {
+    const k = e.key;
+    if (k >= '1' && k <= '9') inputNum(+k);
+    else if (k === 'Backspace' || k === 'Delete' || k === '0') erase();
+    else if (k === 'n') toggleNoteMode();
+    else if (k === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); }
+    else if (k === 'ArrowRight' && S.selected >= 0) selectCell(Math.min(80, S.selected+1));
+    else if (k === 'ArrowLeft' && S.selected >= 0) selectCell(Math.max(0, S.selected-1));
+    else if (k === 'ArrowDown' && S.selected >= 0) selectCell(Math.min(80, S.selected+9));
+    else if (k === 'ArrowUp' && S.selected >= 0) selectCell(Math.max(0, S.selected-9));
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+//   TOAST
+// ═══════════════════════════════════════════════════════════
+let toastT;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ═══════════════════════════════════════════════════════════
+//   RESPONSIVE: rebuild coords on resize
+// ═══════════════════════════════════════════════════════════
+window.addEventListener('resize', () => {
+  if (document.getElementById('game').classList.contains('active')) buildCoords();
+});
+
+// ── initial chat message
+setTimeout(() => addChat('Welcome. Session is P2P — no servers.', true), 100);
+</script>
+</body>
+</html>
